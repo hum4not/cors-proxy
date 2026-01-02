@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>CORS Proxy</title>
+</head>
+<body>
+    <script>
+        async function handleRequest(request) {
+            const url = new URL(request.url);
+            const targetUrl = url.searchParams.get('url');
+            
+            if (!targetUrl) {
+                return new Response('Missing URL parameter', { status: 400 });
+            }
+            
+            try {
+                const response = await fetch(targetUrl, {
+                    method: request.method,
+                    headers: request.headers,
+                    body: request.method !== 'GET' ? await request.text() : undefined
+                });
+                
+                const headers = new Headers(response.headers);
+                headers.set('Access-Control-Allow-Origin', '*');
+                headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+                headers.set('Access-Control-Allow-Headers', '*');
+                
+                return new Response(response.body, {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers: headers
+                });
+            } catch (error) {
+                return new Response(error.toString(), { 
+                    status: 500,
+                    headers: { 'Access-Control-Allow-Origin': '*' }
+                });
+            }
+        }
+        
+        self.addEventListener('fetch', event => {
+            if (event.request.url.includes('/proxy/')) {
+                event.respondWith(handleRequest(event.request));
+            }
+        });
+    </script>
+</body>
+</html>
